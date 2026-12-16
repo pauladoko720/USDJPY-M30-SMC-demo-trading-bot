@@ -60,9 +60,9 @@
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2M10.8 7.5v6.6m-3.3-3.3h6.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <span id="scan-label">Scan markets</span>
           </button>
-          <p class="scan-status" id="status" role="status" aria-live="polite">Ready to scan. A full scan may take a few minutes on the free data plan.</p>
+          <p class="scan-status" id="status" role="status" aria-live="polite">Enter a Twelve Data key to scan provider candles and current quotes. A full scan takes several minutes.</p>
           <div class="progress" id="progress" hidden>
-            <div class="bar" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0"><span id="progress-bar"></span></div>
+            <div class="bar" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0"><span id="progress-bar"></span></div>
             <p id="progress-text">Waiting for scan</p>
           </div>
         </div>
@@ -87,7 +87,7 @@
               <input id="api-key" type="password" inputmode="text" autocomplete="off" placeholder="Enter your API key" aria-describedby="key-help">
               <button class="btn" id="toggle-key" type="button" aria-label="Show API key">Show</button>
             </div>
-            <p class="help" id="key-help">Get a free key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. It is sent directly from your browser to their API.</p>
+            <p class="help" id="key-help">Get a key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. Each scan fetches closed 4H/1H/15m candles and a timestamped quote for six pairs (24 requests). Your provider plan controls access, delays, and quotas.</p>
             <label class="remember-row"><input id="remember-key" type="checkbox" checked><span><strong>Remember key on this device</strong><small>Saved in this browser only. Do not enable on a shared device.</small></span></label>
             <div class="key-actions"><button class="btn btn-small" id="forget-key" type="button">Forget saved key</button><span class="security-note">Never enter your broker password here.</span></div>
           </div>

@@ -2,6 +2,8 @@
 
 const PAIRS = ["EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD"];
 const REQUEST_SPACING_MS = 8500;
+const REQUESTS_PER_PAIR = 4;
+const TOTAL_REQUESTS = PAIRS.length * REQUESTS_PER_PAIR;
 const statusElement = document.querySelector("#status");
 const resultsElement = document.querySelector("#results");
 const scanButton = document.querySelector("#scan-button");
@@ -125,7 +127,8 @@ async function fetchCandles(pair, interval, outputsize, apiKey) {
     symbol: pair,
     interval,
     outputsize: String(outputsize),
-    apikey: apiKey
+    apikey: apiKey,
+    timezone: "UTC"
   });
   let response;
   try {
@@ -151,6 +154,7 @@ async function fetchCandles(pair, interval, outputsize, apiKey) {
     const code = payload.code ? ` (provider code ${payload.code})` : "";
     throw new Error((payload.message || "Response has no candle values.") + code);
   }
+  const intervalMs = interval === "4h" ? 4 * 60 * 60 * 1000 : interval === "1h" ? 60 * 60 * 1000 : 15 * 60 * 1000;
   return payload.values.map((value) => {
     const candle = {
       datetime: String(value.datetime),
@@ -163,7 +167,58 @@ async function fetchCandles(pair, interval, outputsize, apiKey) {
       throw new Error("Provider returned invalid OHLC candle data.");
     }
     return candle;
+  }).filter((candle) => {
+    const candleStart = parseProviderTime(candle.datetime);
+    return Number.isFinite(candleStart) && candleStart + intervalMs <= Date.now();
   });
+}
+
+function parseProviderTime(value) {
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+  const normalized = hasTimezone ? value : `${value.replace(" ", "T")}Z`;
+  return Date.parse(normalized);
+}
+
+async function fetchLiveQuote(pair, apiKey) {
+  await waitForRequestSlot();
+  const parameters = new URLSearchParams({ symbol: pair, apikey: apiKey, timezone: "UTC" });
+  let response;
+  try {
+    response = await fetch(`https://api.twelvedata.com/quote?${parameters.toString()}`, {
+      headers: { Accept: "application/json" }
+    });
+  } catch (error) {
+    throw new Error("Browser could not reach Twelve Data for the live quote (network or cross-origin/CORS restriction).");
+  }
+  const body = await response.text();
+  if (!response.ok) throw new Error(`Twelve Data quote HTTP ${response.status}: ${body.slice(0, 180)}`);
+
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch (error) {
+    throw new Error("Twelve Data returned invalid quote JSON.");
+  }
+  if (payload.status === "error") throw new Error(payload.message || "Twelve Data rejected the quote request.");
+
+  const price = Number(payload.close);
+  const timestamp = Number(payload.timestamp) * 1000;
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(timestamp) || timestamp <= 0) {
+    throw new Error(payload.message || "Twelve Data returned a quote without a valid price and timestamp.");
+  }
+  const marketOpen = payload.is_market_open === true || payload.is_market_open === "true"
+    ? true
+    : payload.is_market_open === false || payload.is_market_open === "false"
+      ? false
+      : null;
+  const ageMs = Date.now() - timestamp;
+  const fresh = ageMs >= -2 * 60 * 1000 && ageMs <= 15 * 60 * 1000;
+  return {
+    price,
+    timestamp,
+    marketOpen,
+    state: marketOpen === false ? "Market closed" : fresh ? "Live quote" : "Quote may be delayed"
+  };
 }
 
 async function scanMarkets() {
@@ -208,36 +263,47 @@ async function scanMarkets() {
   progressElement.hidden = false;
   progressBar.style.width = "0%";
   progressBar.parentElement.setAttribute("aria-valuenow", "0");
-  progressText.textContent = "0 / 18 provider requests";
-  const startMessage = "Starting top-down scan. Six pairs require 18 spaced API requests; this can take a few minutes.";
+  progressText.textContent = `0 / ${TOTAL_REQUESTS} provider requests`;
+  const startMessage = `Starting top-down scan. Six pairs require ${TOTAL_REQUESTS} spaced candle and quote requests; this can take several minutes.`;
   statusElement.textContent = storageNotice ? `${storageNotice} ${startMessage}` : startMessage;
 
   const results = [];
   const failures = [];
   let requestsCompleted = 0;
+  async function trackRequest(request) {
+    try {
+      return await request;
+    } finally {
+      requestsCompleted += 1;
+      updateProgress(requestsCompleted);
+    }
+  }
+
   try {
     for (let i = 0; i < PAIRS.length; i += 1) {
       const pair = PAIRS[i];
       try {
         statusElement.textContent = `Scanning ${pair} (${i + 1}/${PAIRS.length}): fetching 4H structure...`;
-        progressText.textContent = `${requestsCompleted} / 18 requests · ${pair} 4H`;
-        const fourHour = await fetchCandles(pair, "4h", 180, apiKey);
-        requestsCompleted += 1;
-        updateProgress(requestsCompleted);
+        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} 4H`;
+        const fourHour = await trackRequest(fetchCandles(pair, "4h", 180, apiKey));
 
         statusElement.textContent = `Scanning ${pair}: fetching 1H zones...`;
-        progressText.textContent = `${requestsCompleted} / 18 requests · ${pair} 1H`;
-        const oneHour = await fetchCandles(pair, "1h", 240, apiKey);
-        requestsCompleted += 1;
-        updateProgress(requestsCompleted);
+        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} 1H`;
+        const oneHour = await trackRequest(fetchCandles(pair, "1h", 240, apiKey));
 
         statusElement.textContent = `Scanning ${pair}: fetching 15m entry data...`;
-        progressText.textContent = `${requestsCompleted} / 18 requests · ${pair} 15m`;
-        const fifteenMinute = await fetchCandles(pair, "15min", 240, apiKey);
-        requestsCompleted += 1;
-        updateProgress(requestsCompleted);
+        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} 15m`;
+        const fifteenMinute = await trackRequest(fetchCandles(pair, "15min", 240, apiKey));
 
-        results.push(SmcAnalyzer.analyze(pair, fourHour, oneHour, fifteenMinute));
+        statusElement.textContent = `Scanning ${pair}: checking live quote...`;
+        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} quote`;
+        const analysis = SmcAnalyzer.analyze(pair, fourHour, oneHour, fifteenMinute);
+        analysis.liveQuote = await trackRequest(fetchLiveQuote(pair, apiKey));
+        if (analysis.direction !== "WAIT" && analysis.liveQuote.state !== "Live quote") {
+          analysis.direction = "WAIT";
+          analysis.explanation = `Setup conditions aligned on closed candles, but the latest quote is not fresh (${analysis.liveQuote.state.toLowerCase()}); no current entry confirmation.`;
+        }
+        results.push(analysis);
       } catch (error) {
         if (error.name === "AbortError") throw error;
         failures.push(`${pair}: ${error.message || "Scan failed."}`);
@@ -249,7 +315,7 @@ async function scanMarkets() {
     const now = new Date();
     const scanTime = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     summaryCaption.textContent = `Updated ${scanTime}`;
-    progressText.textContent = `${requestsCompleted} / 18 requests completed`;
+    progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} provider requests attempted`;
     updateSummary(results, failures);
     applyResultFilter();
     if (failures.length) {
@@ -268,15 +334,18 @@ async function scanMarkets() {
 }
 
 function updateProgress(requestsCompleted) {
-  const percent = (requestsCompleted / 18) * 100;
+  const percent = (requestsCompleted / TOTAL_REQUESTS) * 100;
   progressBar.style.width = `${percent}%`;
   progressBar.parentElement.setAttribute("aria-valuenow", String(requestsCompleted));
-  progressText.textContent = `${requestsCompleted} / 18 provider requests`;
+  progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} provider requests`;
 }
 
 function classifyResult(result) {
   if (result.direction === "BUY" || result.direction === "SELL") return "ENTER";
-  return result.explanation.startsWith("Waiting") ? "WAIT" : "NO SETUP";
+  if (result.direction !== "WAIT") return "NO SETUP";
+  return result.explanation.startsWith("Waiting") || result.explanation.includes("latest quote is not fresh")
+    ? "WAIT"
+    : "NO SETUP";
 }
 
 function updateSummary(results, failures) {
@@ -308,7 +377,9 @@ function renderResult(result) {
 
   const timestamp = document.createElement("p");
   timestamp.className = "meta";
-  timestamp.textContent = `Latest 15m close ${SmcAnalyzer.price(result.symbol, result.entry)} · ${result.candleTime} (provider time)`;
+  const quote = result.liveQuote;
+  const quoteTime = new Date(quote.timestamp).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  timestamp.textContent = `Latest quote ${SmcAnalyzer.price(result.symbol, quote.price)} · ${quote.state} as of ${quoteTime} · Last closed 15m candle ${result.candleTime} UTC`;
 
   const lines = document.createElement("div");
   lines.className = "analysis-lines";

@@ -6,7 +6,7 @@ Responsive static website for phone and desktop. It scans six major pairs with a
 
 Open the site, enter a Twelve Data API key once, and leave **Remember key on this device** checked. The scanner saves it in this browser's local storage so later visits can start with one tap on **Scan markets**. Tap **Forget saved key** to remove it, or uncheck the box to stop saving it. The scanner uses a responsive dark/gold layout with a light/dark theme switch; theme preference is saved locally. The API key is not committed to the site, but local storage is readable by browser scripts and browser requests expose it to developer tools and Twelve Data. Do not save it on a shared device; use a separate, restricted key.
 
-The static site makes 18 provider requests to scan all pairs and spaces requests by 8.5 seconds, so a scan takes a few minutes. GitHub Pages has no backend proxy; if Twelve Data blocks browser cross-origin requests, use a server-backed deployment instead.
+Each manual scan fetches 4H, 1H, and 15m candles plus a timestamped quote for each of six pairs (24 Twelve Data requests), spaced by 8.5 seconds. The scanner discards candles that have not closed yet and shows the quote timestamp and provider market-open state. A full scan therefore takes several minutes; “live” quote availability, delays, and quotas depend on the Twelve Data plan. The API key is sent directly from the browser to Twelve Data. GitHub Pages has no backend proxy; if Twelve Data blocks browser cross-origin requests, a separately deployed server-side proxy is required.
 
 ## Published site
 
@@ -19,4 +19,4 @@ This directory is published from the `main` branch at [the scanner website](http
 - 15m entry: sweep/reclaim of a local swing followed by a close through the opposite swing, overlapping the 1H zone and occurring recently.
 - Stop: beyond the sweep extreme with a small ATR buffer. Target: nearest opposing 4H swing liquidity, requiring at least 1.5R.
 
-These are explicit approximations of discretionary SMC concepts and are not validated trading signals or financial advice. Provider candles may be incomplete; verify timestamps and paper-trade before relying on the analysis.
+These are explicit approximations of discretionary SMC concepts and are not validated trading signals or financial advice. A signal is based on the latest completed 15m candle, not an instruction to trade at the current quote. Verify quote and candle timestamps and paper-trade before relying on the analysis.
