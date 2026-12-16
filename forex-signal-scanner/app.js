@@ -5,24 +5,38 @@ const REQUEST_SPACING_MS = 8500;
 const statusElement = document.querySelector("#status");
 const resultsElement = document.querySelector("#results");
 const scanButton = document.querySelector("#scan-button");
+const scanLabel = document.querySelector("#scan-label");
 const progressBar = document.querySelector("#progress-bar");
+const progressElement = document.querySelector("#progress");
+const progressText = document.querySelector("#progress-text");
 const apiKeyInput = document.querySelector("#api-key");
-const scanTimeElement = document.querySelector("#scan-time");
 const rememberKeyInput = document.querySelector("#remember-key");
 const forgetKeyButton = document.querySelector("#forget-key");
+const keyDetails = document.querySelector("#key-details");
+const keyState = document.querySelector("#key-state");
+const summaryCaption = document.querySelector("#summary-caption");
+const tilesElement = document.querySelector("#tiles");
+const filterButtons = Array.from(document.querySelectorAll(".tile"));
+const tabButtons = Array.from(document.querySelectorAll("[data-tab]"));
 const API_KEY_STORAGE_KEY = "forexSmcScanner.twelveDataApiKey";
 
 let lastRequestAt = 0;
 let scanning = false;
+let activeFilter = "ALL";
 
 try {
   const savedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
   if (savedKey) {
     apiKeyInput.value = savedKey;
-    statusElement.textContent = "Saved key loaded for this browser. Tap Scan six pairs when ready.";
+    keyDetails.open = false;
+    keyState.textContent = "Saved on this browser";
+    statusElement.textContent = "Saved key loaded for this browser. Tap Scan markets when ready.";
+  } else {
+    keyState.textContent = "Twelve Data API key required";
   }
 } catch (error) {
   rememberKeyInput.checked = false;
+  keyState.textContent = "Browser storage unavailable";
   statusElement.textContent = "Browser storage is unavailable; enter the key again next visit.";
 }
 
@@ -35,15 +49,52 @@ document.querySelector("#toggle-key").addEventListener("click", (event) => {
 
 scanButton.addEventListener("click", scanMarkets);
 forgetKeyButton.addEventListener("click", forgetSavedKey);
+document.querySelector("#manage-key").addEventListener("click", () => {
+  keyDetails.open = true;
+  document.querySelector("#key-panel").scrollIntoView({ behavior: "smooth", block: "center" });
+});
 rememberKeyInput.addEventListener("change", () => {
   if (!rememberKeyInput.checked) stopRememberingKey();
 });
+document.querySelector("#theme").addEventListener("click", () => {
+  const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = nextTheme;
+  try {
+    localStorage.setItem("smc-theme", nextTheme);
+  } catch (error) {
+    statusElement.textContent = "Theme changed, but this browser could not save your preference.";
+  }
+});
+tabButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const activeTab = button.dataset.tab;
+    tabButtons.forEach((tab) => tab.setAttribute("aria-selected", String(tab === button)));
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      panel.hidden = panel.id !== `tab-${activeTab}`;
+    });
+  });
+});
+filterButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    activeFilter = activeFilter === button.dataset.filter ? "ALL" : button.dataset.filter;
+    filterButtons.forEach((tile) => tile.setAttribute("aria-pressed", String(tile.dataset.filter === activeFilter)));
+    applyResultFilter();
+  });
+});
+
+function applyResultFilter() {
+  resultsElement.querySelectorAll(".card, .failure").forEach((card) => {
+    card.hidden = activeFilter !== "ALL" && card.dataset.filter !== activeFilter;
+  });
+}
 
 function forgetSavedKey() {
   try {
     localStorage.removeItem(API_KEY_STORAGE_KEY);
     apiKeyInput.value = "";
     rememberKeyInput.checked = false;
+    keyState.textContent = "No saved key";
+    keyDetails.open = true;
     statusElement.textContent = "Saved key removed from this browser.";
   } catch (error) {
     statusElement.textContent = "Could not remove the saved key from browser storage.";
@@ -53,6 +104,7 @@ function forgetSavedKey() {
 function stopRememberingKey() {
   try {
     localStorage.removeItem(API_KEY_STORAGE_KEY);
+    keyState.textContent = "Key not saved";
     statusElement.textContent = "Saved key removed; the entered key remains available for this page.";
   } catch (error) {
     statusElement.textContent = "Could not remove the saved key from browser storage.";
@@ -119,6 +171,7 @@ async function scanMarkets() {
   const apiKey = apiKeyInput.value.trim();
   if (!apiKey) {
     statusElement.textContent = "Enter your Twelve Data API key first.";
+    keyDetails.open = true;
     apiKeyInput.focus();
     return;
   }
@@ -127,13 +180,16 @@ async function scanMarkets() {
   if (rememberKeyInput.checked) {
     try {
       localStorage.setItem(API_KEY_STORAGE_KEY, apiKey);
+      keyState.textContent = "Saved on this browser";
     } catch (error) {
       storageNotice = "Could not remember the key; this scan will continue without saving it.";
       rememberKeyInput.checked = false;
+      keyState.textContent = "Key not saved";
     }
   } else {
     try {
       localStorage.removeItem(API_KEY_STORAGE_KEY);
+      keyState.textContent = "Key not saved";
     } catch (error) {
       storageNotice = "Could not remove the old saved key; this scan will continue with the entered key.";
     }
@@ -141,10 +197,18 @@ async function scanMarkets() {
 
   scanning = true;
   scanButton.disabled = true;
-  scanButton.textContent = "Scanning...";
+  scanButton.classList.add("busy");
+  scanLabel.textContent = "Scanning...";
+  keyDetails.open = false;
   resultsElement.replaceChildren();
+  tilesElement.hidden = true;
+  summaryCaption.textContent = "Scanning six pairs";
+  activeFilter = "ALL";
+  filterButtons.forEach((tile) => tile.setAttribute("aria-pressed", "false"));
+  progressElement.hidden = false;
   progressBar.style.width = "0%";
-  scanTimeElement.textContent = "";
+  progressBar.parentElement.setAttribute("aria-valuenow", "0");
+  progressText.textContent = "0 / 18 provider requests";
   const startMessage = "Starting top-down scan. Six pairs require 18 spaced API requests; this can take a few minutes.";
   statusElement.textContent = storageNotice ? `${storageNotice} ${startMessage}` : startMessage;
 
@@ -156,19 +220,22 @@ async function scanMarkets() {
       const pair = PAIRS[i];
       try {
         statusElement.textContent = `Scanning ${pair} (${i + 1}/${PAIRS.length}): fetching 4H structure...`;
+        progressText.textContent = `${requestsCompleted} / 18 requests · ${pair} 4H`;
         const fourHour = await fetchCandles(pair, "4h", 180, apiKey);
         requestsCompleted += 1;
-        progressBar.style.width = `${(requestsCompleted / 18) * 100}%`;
+        updateProgress(requestsCompleted);
 
         statusElement.textContent = `Scanning ${pair}: fetching 1H zones...`;
+        progressText.textContent = `${requestsCompleted} / 18 requests · ${pair} 1H`;
         const oneHour = await fetchCandles(pair, "1h", 240, apiKey);
         requestsCompleted += 1;
-        progressBar.style.width = `${(requestsCompleted / 18) * 100}%`;
+        updateProgress(requestsCompleted);
 
         statusElement.textContent = `Scanning ${pair}: fetching 15m entry data...`;
+        progressText.textContent = `${requestsCompleted} / 18 requests · ${pair} 15m`;
         const fifteenMinute = await fetchCandles(pair, "15min", 240, apiKey);
         requestsCompleted += 1;
-        progressBar.style.width = `${(requestsCompleted / 18) * 100}%`;
+        updateProgress(requestsCompleted);
 
         results.push(SmcAnalyzer.analyze(pair, fourHour, oneHour, fifteenMinute));
       } catch (error) {
@@ -180,7 +247,11 @@ async function scanMarkets() {
     results.forEach(renderResult);
     failures.forEach(renderFailure);
     const now = new Date();
-    scanTimeElement.textContent = `Scanned ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    const scanTime = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    summaryCaption.textContent = `Updated ${scanTime}`;
+    progressText.textContent = `${requestsCompleted} / 18 requests completed`;
+    updateSummary(results, failures);
+    applyResultFilter();
     if (failures.length) {
       const completionMessage = `Scan finished with ${failures.length} pair(s) unavailable. Check your key, connection, and provider limits.`;
       statusElement.textContent = storageNotice ? `${storageNotice} ${completionMessage}` : completionMessage;
@@ -191,22 +262,48 @@ async function scanMarkets() {
   } finally {
     scanning = false;
     scanButton.disabled = false;
-    scanButton.textContent = "Scan six pairs";
+    scanButton.classList.remove("busy");
+    scanLabel.textContent = "Scan markets";
   }
+}
+
+function updateProgress(requestsCompleted) {
+  const percent = (requestsCompleted / 18) * 100;
+  progressBar.style.width = `${percent}%`;
+  progressBar.parentElement.setAttribute("aria-valuenow", String(requestsCompleted));
+  progressText.textContent = `${requestsCompleted} / 18 provider requests`;
+}
+
+function classifyResult(result) {
+  if (result.direction === "BUY" || result.direction === "SELL") return "ENTER";
+  return result.explanation.startsWith("Waiting") ? "WAIT" : "NO SETUP";
+}
+
+function updateSummary(results, failures) {
+  const counts = { ENTER: 0, WAIT: 0, "NO SETUP": 0, ERROR: failures.length };
+  results.forEach((result) => { counts[classifyResult(result)] += 1; });
+  filterButtons.forEach((button) => {
+    button.querySelector(".num").textContent = String(counts[button.dataset.filter]);
+  });
+  tilesElement.hidden = false;
 }
 
 function renderResult(result) {
   const card = document.createElement("article");
-  card.className = "signal-card";
+  const category = classifyResult(result);
+  card.className = "card";
+  card.dataset.status = category;
+  card.dataset.filter = category;
+  card.dataset.dir = result.direction;
 
   const head = document.createElement("div");
-  head.className = "signal-head";
+  head.className = "card-head";
   const pair = document.createElement("span");
-  pair.className = "pair-name";
+  pair.className = "card-symbol";
   pair.textContent = result.symbol;
   const direction = document.createElement("span");
   direction.className = `direction ${result.direction.toLowerCase()}`;
-  direction.textContent = result.direction;
+  direction.textContent = result.direction === "WAIT" ? category : result.direction;
   head.append(pair, direction);
 
   const timestamp = document.createElement("p");
@@ -244,6 +341,7 @@ function addAnalysisLine(parent, label, value) {
 function renderFailure(message) {
   const item = document.createElement("div");
   item.className = "failure";
+  item.dataset.filter = "ERROR";
   item.textContent = message;
   resultsElement.append(item);
 }

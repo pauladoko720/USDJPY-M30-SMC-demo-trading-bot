@@ -2,78 +2,127 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101828">
-  <meta name="description" content="Top-down 4H to 15m forex market structure scanner.">
-  <title>Forex SMC Signal Scanner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b14">
+  <meta name="description" content="A mobile-friendly, multi-timeframe SMC forex market scanner.">
+  <title>SMC Scanner</title>
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem("smc-theme"); } catch (error) {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
-  <script defer src="smc.js"></script>
-  <script defer src="app.js"></script>
+  <script src="smc.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="bg-grid" aria-hidden="true"></div>
   <header class="topbar">
-    <div class="brand-mark" aria-hidden="true">FX</div>
-    <div>
-      <p class="eyebrow">MARKET STRUCTURE SCANNER</p>
-      <h1>Forex SMC Signals</h1>
+    <a class="brand" href="./" aria-label="SMC Scanner home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none">
+          <path d="M8 11v18M17 7v25M26 13v15M34 9v20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <rect x="5" y="15" width="6" height="8" rx="1.5" fill="currentColor"/>
+          <rect x="14" y="13" width="6" height="11" rx="1.5" fill="currentColor"/>
+          <rect x="23" y="17" width="6" height="7" rx="1.5" fill="currentColor"/>
+          <rect x="31" y="14" width="6" height="9" rx="1.5" fill="currentColor"/>
+        </svg>
+      </span>
+      <span><span class="wordmark">SMC Scanner</span><span class="tagline">Multi-timeframe forex analysis</span></span>
+    </a>
+    <div class="top-actions">
+      <button class="top-link" id="manage-key" type="button" aria-controls="key-panel">Data key</button>
+      <button class="icon-btn" id="theme" type="button" aria-label="Switch color theme" title="Switch color theme">
+        <svg class="moon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
     </div>
   </header>
 
+  <nav class="tabs" aria-label="Main navigation">
+    <button type="button" data-tab="scanner" aria-selected="true">Scanner</button>
+    <button type="button" data-tab="guide" aria-selected="false">How it works</button>
+  </nav>
+
   <main>
-    <section class="intro">
-      <p class="eyebrow">TOP-DOWN ANALYSIS</p>
-      <h2>4H bias <span aria-hidden="true">→</span> 1H zone <span aria-hidden="true">→</span> 15m entry</h2>
-      <p>Scan six major pairs for a rules-based SMC setup. Results are analysis only; the scanner never places trades.</p>
-    </section>
-
-    <section class="panel setup" aria-labelledby="setup-title">
-      <h2 id="setup-title">Connect market data</h2>
-      <label for="api-key">Twelve Data API key</label>
-      <div class="key-row">
-        <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter your API key">
-        <button id="toggle-key" class="button secondary" type="button" aria-label="Show API key">Show</button>
-      </div>
-      <div class="remember-row">
-        <label class="remember-label" for="remember-key">
-          <input id="remember-key" type="checkbox" checked>
-          Remember key on this device
-        </label>
-        <button id="forget-key" class="text-button" type="button">Forget saved key</button>
-      </div>
-      <p class="warning"><strong>Static-site privacy:</strong> when remembered, the key is stored in this browser's local storage in readable form. Browser requests also send it to Twelve Data, where it is visible in developer tools. Use a separate key with the lowest available limits, and do not save it on a shared device.</p>
-      <button id="scan-button" class="button primary" type="button">Scan six pairs</button>
-      <p id="status" class="status" role="status" aria-live="polite">Enter your key, then start a scan.</p>
-      <div class="progress-track" aria-hidden="true"><div id="progress-bar"></div></div>
-    </section>
-
-    <section class="results-section" aria-labelledby="results-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">LATEST SCAN</p>
-          <h2 id="results-title">Market signals</h2>
+    <section id="tab-scanner" class="tab-panel">
+      <section class="hero" aria-labelledby="headline">
+        <div class="hero-copy">
+          <p class="eyebrow">4H BIAS <span aria-hidden="true">/</span> 1H ZONE <span aria-hidden="true">/</span> 15M ENTRY</p>
+          <h1 class="headline" id="headline">Find the setup.<br>Wait for the signal.</h1>
+          <p class="subline">Scan six major forex pairs for a top-down Smart Money Concepts setup. Analysis only — you stay in control of every trade.</p>
+          <button class="btn-scan" id="scan-button" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2M10.8 7.5v6.6m-3.3-3.3h6.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span id="scan-label">Scan markets</span>
+          </button>
+          <p class="scan-status" id="status" role="status" aria-live="polite">Ready to scan. A full scan may take a few minutes on the free data plan.</p>
+          <div class="progress" id="progress" hidden>
+            <div class="bar" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0"><span id="progress-bar"></span></div>
+            <p id="progress-text">Waiting for scan</p>
+          </div>
         </div>
-        <span id="scan-time" class="scan-time"></span>
-      </div>
-      <div id="results" class="results">
-        <div class="empty-state">Your pair-by-pair analysis will appear here.</div>
-      </div>
+        <div class="radar" aria-hidden="true">
+          <svg viewBox="0 0 200 200" fill="none">
+            <circle class="ring outer" cx="100" cy="100" r="88"/><circle class="ring" cx="100" cy="100" r="63"/><circle class="ring" cx="100" cy="100" r="36"/>
+            <path class="axis" d="M12 100h176M100 12v176M38 38l124 124M162 38 38 162"/>
+            <g class="sweep"><path class="wedge" d="M100 100V12a88 88 0 0 1 62 26Z"/><path class="lead" d="M100 100V12"/></g>
+            <circle class="halo" cx="135" cy="68" r="5"/><circle class="blip" cx="135" cy="68" r="4" fill="var(--buy)"/>
+            <circle class="halo" cx="72" cy="125" r="5" stroke="var(--sell)"/><circle class="blip" cx="72" cy="125" r="4" fill="var(--sell)"/>
+            <circle class="core" cx="100" cy="100" r="3"/>
+          </svg>
+        </div>
+      </section>
+
+      <section class="key-panel" id="key-panel" aria-label="Data provider settings">
+        <details id="key-details" open>
+          <summary><span><strong>Data connection</strong><small id="key-state">Twelve Data API key required</small></span><span class="summary-action">Settings</span></summary>
+          <div class="key-content">
+            <label for="api-key">Twelve Data API key</label>
+            <div class="key-input-row">
+              <input id="api-key" type="password" inputmode="text" autocomplete="off" placeholder="Enter your API key" aria-describedby="key-help">
+              <button class="btn" id="toggle-key" type="button" aria-label="Show API key">Show</button>
+            </div>
+            <p class="help" id="key-help">Get a free key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. It is sent directly from your browser to their API.</p>
+            <label class="remember-row"><input id="remember-key" type="checkbox" checked><span><strong>Remember key on this device</strong><small>Saved in this browser only. Do not enable on a shared device.</small></span></label>
+            <div class="key-actions"><button class="btn btn-small" id="forget-key" type="button">Forget saved key</button><span class="security-note">Never enter your broker password here.</span></div>
+          </div>
+        </details>
+      </section>
+
+      <section class="summary-section" aria-label="Scan summary">
+        <div class="section-heading"><div><p class="eyebrow">LIVE WATCHLIST</p><h2>Market overview</h2></div><span class="muted" id="summary-caption">No scan yet</span></div>
+        <div class="tiles" id="tiles" hidden>
+          <button class="tile" data-filter="ENTER" type="button" aria-pressed="false"><span class="num">0</span><span class="lbl"><i></i>Enter setup</span></button>
+          <button class="tile" data-filter="WAIT" type="button" aria-pressed="false"><span class="num">0</span><span class="lbl"><i></i>Wait for entry</span></button>
+          <button class="tile" data-filter="NO SETUP" type="button" aria-pressed="false"><span class="num">0</span><span class="lbl"><i></i>No setup</span></button>
+          <button class="tile" data-filter="ERROR" type="button" aria-pressed="false"><span class="num">0</span><span class="lbl"><i></i>Unavailable</span></button>
+        </div>
+        <div class="results" id="results" aria-live="polite">
+          <div class="empty-state"><span class="empty-icon" aria-hidden="true">⌁</span><strong>Your watchlist is ready</strong><span>Run a scan to see the latest multi-timeframe analysis.</span></div>
+        </div>
+      </section>
+      <p class="disclaimer">Signals are rule-based analysis, not financial advice or a guarantee of results. Always verify the chart and manage your risk before trading.</p>
     </section>
 
-    <section class="panel rules">
-      <h2>How the filters work</h2>
-      <ol>
-        <li><strong>4H:</strong> recent break of structure, otherwise confirmed HH/HL or LH/LL swings.</li>
-        <li><strong>1H:</strong> latest aligned, uninvalidated fair value gap or displacement order block.</li>
-        <li><strong>15m:</strong> liquidity sweep and CHoCH inside the 1H zone, confirmed recently.</li>
-        <li><strong>Levels:</strong> stop beyond the sweep; target at the nearest opposing 4H swing, requiring at least 1.5R.</li>
+    <section id="tab-guide" class="tab-panel" hidden>
+      <p class="eyebrow">THE SCAN PROCESS</p>
+      <h1 class="guide-title">A setup has to align.</h1>
+      <p class="subline">The scanner checks the same sequence on every pair. It reports when conditions align and stays patient when they do not.</p>
+      <ol class="steps">
+        <li><strong>4H — Directional bias</strong><span>Checks market structure for a break of structure or aligned swing highs and lows.</span></li>
+        <li><strong>1H — Area of interest</strong><span>Looks for a bias-aligned fair value gap or displacement order block that remains valid.</span></li>
+        <li><strong>15M — Entry confirmation</strong><span>Waits for a liquidity sweep and reclaim plus a confirming close through the nearby swing.</span></li>
+        <li><strong>Risk — Trade plan</strong><span>Uses the sweep area for an illustrative stop and checks the opposing 4H swing for at least 1.5R potential.</span></li>
       </ol>
-      <p class="disclaimer">SMC rules are mechanical approximations of discretionary concepts, not validated predictions or financial advice. Candles may be forming; check timestamps and verify setups. Forex trading carries substantial risk.</p>
+      <div class="notice"><strong>Important:</strong> SMC concepts are discretionary. This scanner uses transparent rules to approximate them; it does not identify a “perfect” signal or place trades.</div>
+      <p class="guide-footnote">The free data plan may limit request frequency, so scanning all six pairs can take several minutes. Keep this page open until the scan finishes.</p>
     </section>
   </main>
-
-  <footer>
-    <span>Forex SMC Signal Scanner</span>
-    <span>Manual scans only · No automated trading</span>
-  </footer>
+  <footer class="footer">SMC Scanner <span aria-hidden="true">·</span> Analysis only</footer>
 </body>
 </html>
