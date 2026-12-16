@@ -342,6 +342,21 @@ input::placeholder { color: var(--faint); }
 .analysis-line { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; margin: 0; color: var(--muted); font-size: .83rem; line-height: 1.4; }
 .analysis-line strong { color: var(--accent); font-size: .72rem; letter-spacing: .04em; }
 .level-line { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink); font-size: .82rem; line-height: 1.5; }
+.chart-wrap { margin: 13px 0 0; padding: 9px 8px 4px; overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: var(--tint); }
+.chart-caption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding: 0 5px 5px; font-size: .75rem; }
+.chart-caption strong { color: var(--ink); }
+.chart-caption span { color: var(--muted); font-size: .7rem; }
+.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-axis-label { fill: var(--muted); font: 10px var(--sans); }
+.chart-up { fill: var(--buy); stroke: var(--buy); }
+.chart-down { fill: var(--loss); stroke: var(--loss); }
+.chart-wick { stroke-width: 1.2; }
+.chart-body { stroke-width: .5; }
+.chart-forming { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 1; }
+.chart-current-line { stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.chart-current-dot { fill: var(--gold); }
+.chart-current-label { fill: var(--gold); font: 700 10px var(--sans); }
 .failure { padding: 13px 15px; border: 1px solid color-mix(in srgb, var(--loss) 48%, transparent); border-radius: 14px; color: var(--loss); background: color-mix(in srgb, var(--loss) 9%, transparent); font-size: .84rem; }
 .disclaimer { margin: 19px 0 0; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; line-height: 1.55; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -16,9 +16,9 @@
       document.documentElement.setAttribute("data-theme", theme);
     })();
   </script>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=charts">
   <script src="smc.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=charts" defer></script>
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -87,7 +87,7 @@
               <input id="api-key" type="password" inputmode="text" autocomplete="off" placeholder="Enter your API key" aria-describedby="key-help">
               <button class="btn" id="toggle-key" type="button" aria-label="Show API key">Show</button>
             </div>
-            <p class="help" id="key-help">Get a key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. Each scan fetches closed 4H/1H/15m candles and a timestamped quote for six pairs (24 requests). Your provider plan controls access, delays, and quotas.</p>
+            <p class="help" id="key-help">Get a key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. Each scan fetches 4H/1H/15m candles and a timestamped quote for six pairs (24 requests), then plots the 15m candles with the current price. Your provider plan controls access, delays, and quotas.</p>
             <label class="remember-row"><input id="remember-key" type="checkbox" checked><span><strong>Remember key on this device</strong><small>Saved in this browser only. Do not enable on a shared device.</small></span></label>
             <div class="key-actions"><button class="btn btn-small" id="forget-key" type="button">Forget saved key</button><span class="security-note">Never enter your broker password here.</span></div>
           </div>

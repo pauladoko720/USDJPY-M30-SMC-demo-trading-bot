@@ -155,7 +155,7 @@ async function fetchCandles(pair, interval, outputsize, apiKey) {
     throw new Error((payload.message || "Response has no candle values.") + code);
   }
   const intervalMs = interval === "4h" ? 4 * 60 * 60 * 1000 : interval === "1h" ? 60 * 60 * 1000 : 15 * 60 * 1000;
-  return payload.values.map((value) => {
+  const candles = payload.values.map((value) => {
     const candle = {
       datetime: String(value.datetime),
       open: Number(value.open),
@@ -167,10 +167,17 @@ async function fetchCandles(pair, interval, outputsize, apiKey) {
       throw new Error("Provider returned invalid OHLC candle data.");
     }
     return candle;
-  }).filter((candle) => {
-    const candleStart = parseProviderTime(candle.datetime);
-    return Number.isFinite(candleStart) && candleStart + intervalMs <= Date.now();
   });
+  const now = Date.now();
+  const closed = [];
+  let forming = null;
+  candles.forEach((candle) => {
+    const candleStart = parseProviderTime(candle.datetime);
+    if (!Number.isFinite(candleStart)) return;
+    if (candleStart + intervalMs <= now) closed.push(candle);
+    else if (candleStart <= now && (!forming || candleStart > parseProviderTime(forming.datetime))) forming = candle;
+  });
+  return { closed, forming };
 }
 
 function parseProviderTime(value) {
@@ -297,7 +304,9 @@ async function scanMarkets() {
 
         statusElement.textContent = `Scanning ${pair}: checking live quote...`;
         progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} quote`;
-        const analysis = SmcAnalyzer.analyze(pair, fourHour, oneHour, fifteenMinute);
+        const analysis = SmcAnalyzer.analyze(pair, fourHour.closed, oneHour.closed, fifteenMinute.closed);
+        analysis.chartCandles = [...fifteenMinute.closed, ...(fifteenMinute.forming ? [fifteenMinute.forming] : [])];
+        analysis.formingCandle = fifteenMinute.forming;
         analysis.liveQuote = await trackRequest(fetchLiveQuote(pair, apiKey));
         if (analysis.direction !== "WAIT" && analysis.liveQuote.state !== "Live quote") {
           analysis.direction = "WAIT";
@@ -389,6 +398,7 @@ function renderResult(result) {
   addAnalysisLine(lines, "READ", result.explanation);
 
   card.append(head, timestamp, lines);
+  renderCandleChart(card, result);
   if (result.direction !== "WAIT") {
     const levels = document.createElement("p");
     levels.className = "level-line";
@@ -396,6 +406,100 @@ function renderResult(result) {
     card.append(levels);
   }
   resultsElement.append(card);
+}
+
+function renderCandleChart(card, result) {
+  const candles = result.chartCandles
+    .slice()
+    .sort((a, b) => a.datetime.localeCompare(b.datetime))
+    .slice(-48);
+  if (!candles.length) return;
+
+  const width = 640;
+  const height = 250;
+  const left = 12;
+  const right = 550;
+  const top = 14;
+  const bottom = 216;
+  const quotePrice = result.liveQuote.price;
+  const prices = candles.flatMap((candle) => [candle.high, candle.low]).concat(quotePrice);
+  const rawMin = Math.min(...prices);
+  const rawMax = Math.max(...prices);
+  const padding = Math.max((rawMax - rawMin) * 0.08, quotePrice * 0.00005);
+  const min = rawMin - padding;
+  const max = rawMax + padding;
+  const y = (price) => top + ((max - price) / (max - min)) * (bottom - top);
+  const step = (right - left) / candles.length;
+  const bodyWidth = Math.max(2, Math.min(9, step * 0.58));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.classList.add("chart");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${result.symbol} 15-minute candlestick chart. Current quote ${SmcAnalyzer.price(result.symbol, quotePrice)}.`);
+
+  for (let tick = 0; tick <= 4; tick += 1) {
+    const price = max - ((max - min) * tick) / 4;
+    const yPosition = y(price);
+    appendSvg(svg, "line", { x1: left, x2: right, y1: yPosition, y2: yPosition, class: "chart-grid" });
+    appendSvg(svg, "text", { x: right + 8, y: yPosition + 3, class: "chart-axis-label" },
+      SmcAnalyzer.price(result.symbol, price));
+  }
+
+  candles.forEach((candle, index) => {
+    const center = left + step * (index + 0.5);
+    const up = candle.close >= candle.open;
+    const className = up ? "chart-up" : "chart-down";
+    appendSvg(svg, "line", {
+      x1: center,
+      x2: center,
+      y1: y(candle.high),
+      y2: y(candle.low),
+      class: `chart-wick ${className}`
+    });
+    const bodyTop = Math.min(y(candle.open), y(candle.close));
+    const bodyHeight = Math.max(1, Math.abs(y(candle.open) - y(candle.close)));
+    appendSvg(svg, "rect", {
+      x: center - bodyWidth / 2,
+      y: bodyTop,
+      width: bodyWidth,
+      height: bodyHeight,
+      class: `chart-body ${className}${candle === result.formingCandle ? " chart-forming" : ""}`
+    });
+  });
+
+  const quoteY = y(quotePrice);
+  appendSvg(svg, "line", { x1: left, x2: right, y1: quoteY, y2: quoteY, class: "chart-current-line" });
+  appendSvg(svg, "circle", { cx: right, cy: quoteY, r: 3, class: "chart-current-dot" });
+  appendSvg(svg, "text", { x: right + 8, y: quoteY - 5, class: "chart-current-label" },
+    SmcAnalyzer.price(result.symbol, quotePrice));
+
+  [0, Math.floor((candles.length - 1) / 2), candles.length - 1].forEach((index) => {
+    const candle = candles[index];
+    const center = left + step * (index + 0.5);
+    appendSvg(svg, "text", { x: center, y: 238, class: "chart-axis-label chart-time-label", "text-anchor": "middle" },
+      candle.datetime.slice(11, 16));
+  });
+
+  const wrap = document.createElement("figure");
+  wrap.className = "chart-wrap";
+  const caption = document.createElement("figcaption");
+  caption.className = "chart-caption";
+  const title = document.createElement("strong");
+  title.textContent = `${result.symbol} · 15m candles`;
+  const legend = document.createElement("span");
+  legend.textContent = result.formingCandle
+    ? "Quote snapshot · dashed candle is forming · scan to refresh"
+    : "Gold line = quote snapshot · scan to refresh";
+  caption.append(title, legend);
+  wrap.append(caption, svg);
+  card.append(wrap);
+}
+
+function appendSvg(svg, name, attributes, text = "") {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+  Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, String(value)));
+  if (text) element.textContent = text;
+  svg.append(element);
 }
 
 function addAnalysisLine(parent, label, value) {
