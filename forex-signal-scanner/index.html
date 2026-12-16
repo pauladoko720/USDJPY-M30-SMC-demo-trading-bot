@@ -127,7 +127,7 @@
               <input id="api-key" type="password" inputmode="text" autocomplete="off" placeholder="Enter your API key" aria-describedby="key-help">
               <button class="btn" id="toggle-key" type="button" aria-label="Show API key">Show</button>
             </div>
-            <p class="help" id="key-help">Get a key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. Each selected pair uses four requests for 4H/1H/15m candles and a timestamped quote, then plots the 15m candles with current price. Your provider plan controls access, delays, and quotas.</p>
+            <p class="help" id="key-help">Get a key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. Each pair uses up to four requests for 4H/1H/15m candles and a timestamped quote. Your plan controls access, delays, and quotas.</p>
             <label class="remember-row"><input id="remember-key" type="checkbox" checked><span><strong>Remember key on this device</strong><small>Saved in this browser only. Do not enable on a shared device.</small></span></label>
             <div class="key-actions"><button class="btn btn-small" id="forget-key" type="button">Forget saved key</button><span class="security-note">Never enter your broker password here.</span></div>
           </div>
@@ -144,7 +144,7 @@
           <input id="market-input" type="text" inputmode="text" autocomplete="off" placeholder="Add a pair, e.g. EUR/JPY" aria-describedby="market-help">
           <button class="btn market-add-button" id="add-market" type="button">Add pair</button>
         </div>
-        <p class="market-help" id="market-help">Use a base/quote pair such as EUR/JPY. Your list is saved on this device. Each pair adds four provider requests per scan.</p>
+        <p class="market-help" id="market-help">Use a base/quote pair such as EUR/JPY. Your list is saved on this device. Recent 4H/1H data may be reused while this page stays open.</p>
         <ul class="market-list" id="market-list" aria-label="Pairs included in scans"></ul>
         <p class="market-message" id="market-message" role="status" aria-live="polite"></p>
       </section>

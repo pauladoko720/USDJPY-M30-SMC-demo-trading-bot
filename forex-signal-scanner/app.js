@@ -3,6 +3,7 @@
 const DEFAULT_PAIRS = ["EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD"];
 const REQUEST_SPACING_MS = 8500;
 const REQUESTS_PER_PAIR = 4;
+const INTERVAL_MS = { "4h": 4 * 60 * 60 * 1000, "1h": 60 * 60 * 1000, "15min": 15 * 60 * 1000 };
 const statusElement = document.querySelector("#status");
 const resultsElement = document.querySelector("#results");
 const scanButton = document.querySelector("#scan-button");
@@ -32,6 +33,7 @@ let scanning = false;
 let activeFilter = "ALL";
 let marketListMessage = "";
 let marketPairs = loadMarketPairs();
+const candleCache = new Map();
 
 try {
   const savedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
@@ -58,6 +60,7 @@ document.querySelector("#toggle-key").addEventListener("click", (event) => {
 
 scanButton.addEventListener("click", scanMarkets);
 forgetKeyButton.addEventListener("click", forgetSavedKey);
+apiKeyInput.addEventListener("input", () => candleCache.clear());
 addMarketButton.addEventListener("click", addMarketPair);
 marketInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
@@ -175,7 +178,7 @@ function renderMarketList(message = "") {
     item.append(symbol, remove);
     marketListElement.append(item);
   });
-  marketCountElement.textContent = `${marketPairs.length} ${marketPairs.length === 1 ? "pair" : "pairs"} · ${marketPairs.length * REQUESTS_PER_PAIR} requests per scan`;
+  marketCountElement.textContent = `${marketPairs.length} ${marketPairs.length === 1 ? "pair" : "pairs"} · up to ${marketPairs.length * REQUESTS_PER_PAIR} requests per scan`;
   marketMessageElement.textContent = [message, marketListMessage].filter(Boolean).join(" ");
 }
 
@@ -197,6 +200,7 @@ function forgetSavedKey() {
   try {
     localStorage.removeItem(API_KEY_STORAGE_KEY);
     apiKeyInput.value = "";
+    candleCache.clear();
     rememberKeyInput.checked = false;
     keyState.textContent = "No saved key";
     keyDetails.open = true;
@@ -257,7 +261,7 @@ async function fetchCandles(pair, interval, outputsize, apiKey) {
     const code = payload.code ? ` (provider code ${payload.code})` : "";
     throw new Error((payload.message || "Response has no candle values.") + code);
   }
-  const intervalMs = interval === "4h" ? 4 * 60 * 60 * 1000 : interval === "1h" ? 60 * 60 * 1000 : 15 * 60 * 1000;
+  const intervalMs = INTERVAL_MS[interval];
   const candles = payload.values.map((value) => {
     const candle = {
       datetime: String(value.datetime),
@@ -281,6 +285,32 @@ async function fetchCandles(pair, interval, outputsize, apiKey) {
     else if (candleStart <= now && (!forming || candleStart > parseProviderTime(forming.datetime))) forming = candle;
   });
   return { closed, forming };
+}
+
+function candleCacheKey(pair, interval) {
+  return `${pair}:${interval}`;
+}
+
+function findReusableCandles(pair, interval, minimumExpiry) {
+  const cached = candleCache.get(candleCacheKey(pair, interval));
+  return cached && cached.expiresAt > minimumExpiry ? cached : null;
+}
+
+async function fetchPairCandles(pair, interval, outputsize, apiKey, reusableCacheKeys, trackRequest) {
+  const key = candleCacheKey(pair, interval);
+  if (reusableCacheKeys.has(key)) return candleCache.get(key).series;
+
+  const series = await trackRequest(fetchCandles(pair, interval, outputsize, apiKey));
+  if (interval === "4h" || interval === "1h") {
+    const latestClosedStart = Math.max(...series.closed.map((candle) => parseProviderTime(candle.datetime)));
+    if (Number.isFinite(latestClosedStart)) {
+      candleCache.set(key, {
+        series,
+        expiresAt: latestClosedStart + 2 * INTERVAL_MS[interval]
+      });
+    }
+  }
+  return series;
 }
 
 function parseProviderTime(value) {
@@ -340,6 +370,21 @@ async function scanMarkets() {
     return;
   }
   const requestTotal = scanPairs.length * REQUESTS_PER_PAIR;
+  const estimatedFullScanMs = requestTotal * REQUEST_SPACING_MS;
+  const cacheMinimumExpiry = Date.now() + estimatedFullScanMs;
+  const reusableCacheKeys = new Set();
+  scanPairs.forEach((pair) => {
+    ["4h", "1h"].forEach((interval) => {
+      if (findReusableCandles(pair, interval, cacheMinimumExpiry)) {
+        reusableCacheKeys.add(candleCacheKey(pair, interval));
+      }
+    });
+  });
+  const requestsToMake = scanPairs.length * 2
+    + scanPairs.reduce((total, pair) => total + ["4h", "1h"].filter(
+      (interval) => !reusableCacheKeys.has(candleCacheKey(pair, interval))
+    ).length, 0);
+
   const apiKey = apiKeyInput.value.trim();
   if (!apiKey) {
     statusElement.textContent = "Enter your Twelve Data API key first.";
@@ -380,12 +425,16 @@ async function scanMarkets() {
   filterButtons.forEach((tile) => tile.setAttribute("aria-pressed", "false"));
   progressElement.hidden = false;
   progressBar.style.width = "0%";
-  progressBar.parentElement.setAttribute("aria-valuemax", String(requestTotal));
+  progressBar.parentElement.setAttribute("aria-valuemax", String(requestsToMake));
   progressBar.parentElement.setAttribute("aria-valuenow", "0");
-  progressText.textContent = `0 / ${requestTotal} provider requests`;
-  const startMessage = `Starting top-down scan. ${scanPairs.length} ${scanPairs.length === 1 ? "pair" : "pairs"} require ${requestTotal} spaced candle and quote requests; this can take several minutes.`;
+  progressText.textContent = `0 / ${requestsToMake} provider requests`;
+  const cachedPairCount = new Set(
+    [...reusableCacheKeys].map((key) => key.split(":")[0])
+  ).size;
+  const startMessage = `Starting scan of ${scanPairs.length} ${scanPairs.length === 1 ? "pair" : "pairs"} (${requestsToMake} provider requests${cachedPairCount ? `, reusing 4H/1H data for ${cachedPairCount}` : ""}). Results appear as each pair finishes.`;
   statusElement.textContent = storageNotice ? `${storageNotice} ${startMessage}` : startMessage;
   marketMessageElement.textContent = `${scanPairs.length} ${scanPairs.length === 1 ? "pair" : "pairs"} queued.`;
+  summaryCaption.textContent = `Scanning 0 of ${scanPairs.length}`;
 
   const results = [];
   const failures = [];
@@ -395,7 +444,7 @@ async function scanMarkets() {
       return await request;
     } finally {
       requestsCompleted += 1;
-      updateProgress(requestsCompleted, requestTotal);
+      updateProgress(requestsCompleted, requestsToMake);
     }
   }
 
@@ -404,19 +453,19 @@ async function scanMarkets() {
       const pair = scanPairs[i];
       try {
         statusElement.textContent = `Scanning ${pair} (${i + 1}/${scanPairs.length}): fetching 4H structure...`;
-        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} 4H`;
-        const fourHour = await trackRequest(fetchCandles(pair, "4h", 180, apiKey));
+        progressText.textContent = `${requestsCompleted} / ${requestsToMake} requests · ${pair} 4H`;
+        const fourHour = await fetchPairCandles(pair, "4h", 180, apiKey, reusableCacheKeys, trackRequest);
 
         statusElement.textContent = `Scanning ${pair}: fetching 1H zones...`;
-        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} 1H`;
-        const oneHour = await trackRequest(fetchCandles(pair, "1h", 240, apiKey));
+        progressText.textContent = `${requestsCompleted} / ${requestsToMake} requests · ${pair} 1H`;
+        const oneHour = await fetchPairCandles(pair, "1h", 240, apiKey, reusableCacheKeys, trackRequest);
 
         statusElement.textContent = `Scanning ${pair}: fetching 15m entry data...`;
-        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} 15m`;
+        progressText.textContent = `${requestsCompleted} / ${requestsToMake} requests · ${pair} 15m`;
         const fifteenMinute = await trackRequest(fetchCandles(pair, "15min", 240, apiKey));
 
         statusElement.textContent = `Scanning ${pair}: checking live quote...`;
-        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} quote`;
+        progressText.textContent = `${requestsCompleted} / ${requestsToMake} requests · ${pair} quote`;
         const analysis = SmcAnalyzer.analyze(pair, fourHour.closed, oneHour.closed, fifteenMinute.closed);
         analysis.chartCandles = [...fifteenMinute.closed, ...(fifteenMinute.forming ? [fifteenMinute.forming] : [])];
         analysis.formingCandle = fifteenMinute.forming;
@@ -426,18 +475,22 @@ async function scanMarkets() {
           analysis.explanation = `Setup conditions aligned on closed candles, but the latest quote is not fresh (${analysis.liveQuote.state.toLowerCase()}); no current entry confirmation.`;
         }
         results.push(analysis);
+        renderResult(analysis);
       } catch (error) {
         if (error.name === "AbortError") throw error;
-        failures.push(`${pair}: ${error.message || "Scan failed."}`);
+        const failure = `${pair}: ${error.message || "Scan failed."}`;
+        failures.push(failure);
+        renderFailure(failure);
       }
+      updateSummary(results, failures);
+      applyResultFilter();
+      summaryCaption.textContent = `Scanned ${results.length + failures.length} of ${scanPairs.length}`;
     }
 
-    results.forEach(renderResult);
-    failures.forEach(renderFailure);
     const now = new Date();
     const scanTime = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     summaryCaption.textContent = `Updated ${scanTime}`;
-    progressText.textContent = `${requestsCompleted} / ${requestTotal} provider requests attempted`;
+    progressText.textContent = `${requestsCompleted} / ${requestsToMake} provider requests attempted`;
     updateSummary(results, failures);
     applyResultFilter();
     if (failures.length) {
