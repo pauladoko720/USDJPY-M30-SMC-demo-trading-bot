@@ -8,9 +8,9 @@ Serve this directory over HTTP (for example `python3 -m http.server 8000`) and o
 
 The static site makes 18 provider requests to scan all pairs and spaces requests by 8.5 seconds, so a scan takes a few minutes. GitHub Pages has no backend proxy; if Twelve Data blocks browser cross-origin requests, use a server-backed deployment instead.
 
-## GitHub Pages
+## Published site
 
-The included Actions workflow publishes this directory on pushes to `main`. Enable GitHub Pages with **Build and deployment: GitHub Actions** in the repository settings. The public website is not a secure place for a provider credential; this prototype asks the visitor to enter their own key and keeps it only in page memory.
+This directory is published from the `main` branch at [the scanner website](https://pauladoko720.github.io/USDJPY-M30-SMC-demo-trading-bot/forex-signal-scanner/). The public website is not a secure place for a provider credential; this prototype asks the visitor to enter their own key and keeps it only in page memory.
 
 ## SMC rules
 
