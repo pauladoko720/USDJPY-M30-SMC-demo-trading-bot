@@ -8,9 +8,23 @@ const scanButton = document.querySelector("#scan-button");
 const progressBar = document.querySelector("#progress-bar");
 const apiKeyInput = document.querySelector("#api-key");
 const scanTimeElement = document.querySelector("#scan-time");
+const rememberKeyInput = document.querySelector("#remember-key");
+const forgetKeyButton = document.querySelector("#forget-key");
+const API_KEY_STORAGE_KEY = "forexSmcScanner.twelveDataApiKey";
 
 let lastRequestAt = 0;
 let scanning = false;
+
+try {
+  const savedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
+  if (savedKey) {
+    apiKeyInput.value = savedKey;
+    statusElement.textContent = "Saved key loaded for this browser. Tap Scan six pairs when ready.";
+  }
+} catch (error) {
+  rememberKeyInput.checked = false;
+  statusElement.textContent = "Browser storage is unavailable; enter the key again next visit.";
+}
 
 document.querySelector("#toggle-key").addEventListener("click", (event) => {
   const show = apiKeyInput.type === "password";
@@ -20,6 +34,30 @@ document.querySelector("#toggle-key").addEventListener("click", (event) => {
 });
 
 scanButton.addEventListener("click", scanMarkets);
+forgetKeyButton.addEventListener("click", forgetSavedKey);
+rememberKeyInput.addEventListener("change", () => {
+  if (!rememberKeyInput.checked) stopRememberingKey();
+});
+
+function forgetSavedKey() {
+  try {
+    localStorage.removeItem(API_KEY_STORAGE_KEY);
+    apiKeyInput.value = "";
+    rememberKeyInput.checked = false;
+    statusElement.textContent = "Saved key removed from this browser.";
+  } catch (error) {
+    statusElement.textContent = "Could not remove the saved key from browser storage.";
+  }
+}
+
+function stopRememberingKey() {
+  try {
+    localStorage.removeItem(API_KEY_STORAGE_KEY);
+    statusElement.textContent = "Saved key removed; the entered key remains available for this page.";
+  } catch (error) {
+    statusElement.textContent = "Could not remove the saved key from browser storage.";
+  }
+}
 
 async function waitForRequestSlot() {
   const elapsed = Date.now() - lastRequestAt;
@@ -85,13 +123,30 @@ async function scanMarkets() {
     return;
   }
 
+  let storageNotice = "";
+  if (rememberKeyInput.checked) {
+    try {
+      localStorage.setItem(API_KEY_STORAGE_KEY, apiKey);
+    } catch (error) {
+      storageNotice = "Could not remember the key; this scan will continue without saving it.";
+      rememberKeyInput.checked = false;
+    }
+  } else {
+    try {
+      localStorage.removeItem(API_KEY_STORAGE_KEY);
+    } catch (error) {
+      storageNotice = "Could not remove the old saved key; this scan will continue with the entered key.";
+    }
+  }
+
   scanning = true;
   scanButton.disabled = true;
   scanButton.textContent = "Scanning...";
   resultsElement.replaceChildren();
   progressBar.style.width = "0%";
   scanTimeElement.textContent = "";
-  statusElement.textContent = "Starting top-down scan. Six pairs require 18 spaced API requests; this can take a few minutes.";
+  const startMessage = "Starting top-down scan. Six pairs require 18 spaced API requests; this can take a few minutes.";
+  statusElement.textContent = storageNotice ? `${storageNotice} ${startMessage}` : startMessage;
 
   const results = [];
   const failures = [];
@@ -127,9 +182,11 @@ async function scanMarkets() {
     const now = new Date();
     scanTimeElement.textContent = `Scanned ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
     if (failures.length) {
-      statusElement.textContent = `Scan finished with ${failures.length} pair(s) unavailable. Check your key, connection, and provider limits.`;
+      const completionMessage = `Scan finished with ${failures.length} pair(s) unavailable. Check your key, connection, and provider limits.`;
+      statusElement.textContent = storageNotice ? `${storageNotice} ${completionMessage}` : completionMessage;
     } else {
-      statusElement.textContent = "Scan complete. Check each timeframe and candle time before acting.";
+      const completionMessage = "Scan complete. Check each timeframe and candle time before acting.";
+      statusElement.textContent = storageNotice ? `${storageNotice} ${completionMessage}` : completionMessage;
     }
   } finally {
     scanning = false;

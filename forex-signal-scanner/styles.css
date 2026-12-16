@@ -118,6 +118,47 @@ main {
   gap: 8px;
 }
 
+.remember-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.remember-label {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  margin: 0 !important;
+  color: #475467;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.remember-label input {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+.text-button {
+  padding: 5px 0;
+  border: 0;
+  color: #475467;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  color: var(--red);
+}
+
 input {
   min-width: 0;
   flex: 1;
@@ -372,6 +413,10 @@ footer {
 
   .panel {
     padding: 16px;
+  }
+
+  .remember-row {
+    align-items: flex-start;
   }
 
   .intro h2 {

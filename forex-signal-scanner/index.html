@@ -33,7 +33,14 @@
         <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter your API key">
         <button id="toggle-key" class="button secondary" type="button" aria-label="Show API key">Show</button>
       </div>
-      <p class="warning"><strong>Static-site privacy:</strong> the key is not saved by this page, but browser requests send it to Twelve Data and it can be seen in browser developer tools. Use a separate key with the lowest available limits. GitHub Pages cannot protect it with a server-side proxy.</p>
+      <div class="remember-row">
+        <label class="remember-label" for="remember-key">
+          <input id="remember-key" type="checkbox" checked>
+          Remember key on this device
+        </label>
+        <button id="forget-key" class="text-button" type="button">Forget saved key</button>
+      </div>
+      <p class="warning"><strong>Static-site privacy:</strong> when remembered, the key is stored in this browser's local storage in readable form. Browser requests also send it to Twelve Data, where it is visible in developer tools. Use a separate key with the lowest available limits, and do not save it on a shared device.</p>
       <button id="scan-button" class="button primary" type="button">Scan six pairs</button>
       <p id="status" class="status" role="status" aria-live="polite">Enter your key, then start a scan.</p>
       <div class="progress-track" aria-hidden="true"><div id="progress-bar"></div></div>
