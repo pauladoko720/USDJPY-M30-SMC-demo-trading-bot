@@ -1,9 +1,8 @@
 "use strict";
 
-const PAIRS = ["EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD"];
+const DEFAULT_PAIRS = ["EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD"];
 const REQUEST_SPACING_MS = 8500;
 const REQUESTS_PER_PAIR = 4;
-const TOTAL_REQUESTS = PAIRS.length * REQUESTS_PER_PAIR;
 const statusElement = document.querySelector("#status");
 const resultsElement = document.querySelector("#results");
 const scanButton = document.querySelector("#scan-button");
@@ -18,13 +17,21 @@ const keyDetails = document.querySelector("#key-details");
 const keyState = document.querySelector("#key-state");
 const summaryCaption = document.querySelector("#summary-caption");
 const tilesElement = document.querySelector("#tiles");
+const marketListElement = document.querySelector("#market-list");
+const marketCountElement = document.querySelector("#market-count");
+const marketMessageElement = document.querySelector("#market-message");
+const marketInput = document.querySelector("#market-input");
+const addMarketButton = document.querySelector("#add-market");
 const filterButtons = Array.from(document.querySelectorAll(".tile"));
 const tabButtons = Array.from(document.querySelectorAll("[data-tab]"));
 const API_KEY_STORAGE_KEY = "forexSmcScanner.twelveDataApiKey";
+const MARKET_LIST_STORAGE_KEY = "forexSmcScanner.marketPairs";
 
 let lastRequestAt = 0;
 let scanning = false;
 let activeFilter = "ALL";
+let marketListMessage = "";
+let marketPairs = loadMarketPairs();
 
 try {
   const savedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
@@ -51,6 +58,20 @@ document.querySelector("#toggle-key").addEventListener("click", (event) => {
 
 scanButton.addEventListener("click", scanMarkets);
 forgetKeyButton.addEventListener("click", forgetSavedKey);
+addMarketButton.addEventListener("click", addMarketPair);
+marketInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    addMarketPair();
+  }
+});
+marketListElement.addEventListener("click", (event) => {
+  const removeButton = event.target.closest("[data-remove-pair]");
+  if (!removeButton) return;
+  marketPairs = marketPairs.filter((pair) => pair !== removeButton.dataset.removePair);
+  saveMarketPairs();
+  renderMarketList();
+});
 document.querySelector("#manage-key").addEventListener("click", () => {
   keyDetails.open = true;
   document.querySelector("#key-panel").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -83,6 +104,88 @@ filterButtons.forEach((button) => {
     applyResultFilter();
   });
 });
+renderMarketList();
+
+function normalizePair(value) {
+  const compact = String(value).toUpperCase().replace(/\s/g, "");
+  const match = compact.match(/^([A-Z]{3})\/?([A-Z]{3})$/);
+  if (!match || match[1] === match[2]) return null;
+  return `${match[1]}/${match[2]}`;
+}
+
+function loadMarketPairs() {
+  try {
+    const saved = localStorage.getItem(MARKET_LIST_STORAGE_KEY);
+    if (saved === null) return [...DEFAULT_PAIRS];
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed)) throw new Error("Saved watchlist is invalid.");
+    const normalized = parsed.map(normalizePair);
+    if (normalized.some((pair) => !pair) || new Set(normalized).size !== normalized.length) {
+      throw new Error("Saved watchlist contains invalid or duplicate currency pairs.");
+    }
+    return normalized;
+  } catch (error) {
+    marketListMessage = "Could not load the saved market list; using the default six pairs.";
+    return [...DEFAULT_PAIRS];
+  }
+}
+
+function saveMarketPairs() {
+  try {
+    localStorage.setItem(MARKET_LIST_STORAGE_KEY, JSON.stringify(marketPairs));
+    marketListMessage = "";
+    return true;
+  } catch (error) {
+    marketListMessage = "Market list changed for this session, but could not be saved in this browser.";
+    return false;
+  }
+}
+
+function addMarketPair() {
+  const pair = normalizePair(marketInput.value);
+  if (!pair) {
+    marketMessageElement.textContent = "Enter a valid forex pair, such as EUR/JPY.";
+    marketInput.focus();
+    return;
+  }
+  if (marketPairs.includes(pair)) {
+    marketMessageElement.textContent = `${pair} is already in your market list.`;
+    marketInput.focus();
+    return;
+  }
+  marketPairs.push(pair);
+  marketInput.value = "";
+  saveMarketPairs();
+  renderMarketList(`${pair} added.`);
+}
+
+function renderMarketList(message = "") {
+  marketListElement.replaceChildren();
+  marketPairs.forEach((pair) => {
+    const item = document.createElement("li");
+    const symbol = document.createElement("strong");
+    symbol.textContent = pair;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-market";
+    remove.dataset.removePair = pair;
+    remove.setAttribute("aria-label", `Remove ${pair} from market list`);
+    remove.textContent = "Remove";
+    remove.disabled = scanning;
+    item.append(symbol, remove);
+    marketListElement.append(item);
+  });
+  marketCountElement.textContent = `${marketPairs.length} ${marketPairs.length === 1 ? "pair" : "pairs"} · ${marketPairs.length * REQUESTS_PER_PAIR} requests per scan`;
+  marketMessageElement.textContent = [message, marketListMessage].filter(Boolean).join(" ");
+}
+
+function setMarketControlsDisabled(disabled) {
+  marketInput.disabled = disabled;
+  addMarketButton.disabled = disabled;
+  marketListElement.querySelectorAll("[data-remove-pair]").forEach((button) => {
+    button.disabled = disabled;
+  });
+}
 
 function applyResultFilter() {
   resultsElement.querySelectorAll(".card, .failure").forEach((card) => {
@@ -230,6 +333,13 @@ async function fetchLiveQuote(pair, apiKey) {
 
 async function scanMarkets() {
   if (scanning) return;
+  const scanPairs = [...marketPairs];
+  if (!scanPairs.length) {
+    marketMessageElement.textContent = "Add at least one pair before scanning.";
+    marketInput.focus();
+    return;
+  }
+  const requestTotal = scanPairs.length * REQUESTS_PER_PAIR;
   const apiKey = apiKeyInput.value.trim();
   if (!apiKey) {
     statusElement.textContent = "Enter your Twelve Data API key first.";
@@ -261,18 +371,21 @@ async function scanMarkets() {
   scanButton.disabled = true;
   scanButton.classList.add("busy");
   scanLabel.textContent = "Scanning...";
+  setMarketControlsDisabled(true);
   keyDetails.open = false;
   resultsElement.replaceChildren();
   tilesElement.hidden = true;
-  summaryCaption.textContent = "Scanning six pairs";
+  summaryCaption.textContent = `Scanning ${scanPairs.length} ${scanPairs.length === 1 ? "pair" : "pairs"}`;
   activeFilter = "ALL";
   filterButtons.forEach((tile) => tile.setAttribute("aria-pressed", "false"));
   progressElement.hidden = false;
   progressBar.style.width = "0%";
+  progressBar.parentElement.setAttribute("aria-valuemax", String(requestTotal));
   progressBar.parentElement.setAttribute("aria-valuenow", "0");
-  progressText.textContent = `0 / ${TOTAL_REQUESTS} provider requests`;
-  const startMessage = `Starting top-down scan. Six pairs require ${TOTAL_REQUESTS} spaced candle and quote requests; this can take several minutes.`;
+  progressText.textContent = `0 / ${requestTotal} provider requests`;
+  const startMessage = `Starting top-down scan. ${scanPairs.length} ${scanPairs.length === 1 ? "pair" : "pairs"} require ${requestTotal} spaced candle and quote requests; this can take several minutes.`;
   statusElement.textContent = storageNotice ? `${storageNotice} ${startMessage}` : startMessage;
+  marketMessageElement.textContent = `${scanPairs.length} ${scanPairs.length === 1 ? "pair" : "pairs"} queued.`;
 
   const results = [];
   const failures = [];
@@ -282,28 +395,28 @@ async function scanMarkets() {
       return await request;
     } finally {
       requestsCompleted += 1;
-      updateProgress(requestsCompleted);
+      updateProgress(requestsCompleted, requestTotal);
     }
   }
 
   try {
-    for (let i = 0; i < PAIRS.length; i += 1) {
-      const pair = PAIRS[i];
+    for (let i = 0; i < scanPairs.length; i += 1) {
+      const pair = scanPairs[i];
       try {
-        statusElement.textContent = `Scanning ${pair} (${i + 1}/${PAIRS.length}): fetching 4H structure...`;
-        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} 4H`;
+        statusElement.textContent = `Scanning ${pair} (${i + 1}/${scanPairs.length}): fetching 4H structure...`;
+        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} 4H`;
         const fourHour = await trackRequest(fetchCandles(pair, "4h", 180, apiKey));
 
         statusElement.textContent = `Scanning ${pair}: fetching 1H zones...`;
-        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} 1H`;
+        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} 1H`;
         const oneHour = await trackRequest(fetchCandles(pair, "1h", 240, apiKey));
 
         statusElement.textContent = `Scanning ${pair}: fetching 15m entry data...`;
-        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} 15m`;
+        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} 15m`;
         const fifteenMinute = await trackRequest(fetchCandles(pair, "15min", 240, apiKey));
 
         statusElement.textContent = `Scanning ${pair}: checking live quote...`;
-        progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} requests · ${pair} quote`;
+        progressText.textContent = `${requestsCompleted} / ${requestTotal} requests · ${pair} quote`;
         const analysis = SmcAnalyzer.analyze(pair, fourHour.closed, oneHour.closed, fifteenMinute.closed);
         analysis.chartCandles = [...fifteenMinute.closed, ...(fifteenMinute.forming ? [fifteenMinute.forming] : [])];
         analysis.formingCandle = fifteenMinute.forming;
@@ -324,7 +437,7 @@ async function scanMarkets() {
     const now = new Date();
     const scanTime = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     summaryCaption.textContent = `Updated ${scanTime}`;
-    progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} provider requests attempted`;
+    progressText.textContent = `${requestsCompleted} / ${requestTotal} provider requests attempted`;
     updateSummary(results, failures);
     applyResultFilter();
     if (failures.length) {
@@ -339,14 +452,16 @@ async function scanMarkets() {
     scanButton.disabled = false;
     scanButton.classList.remove("busy");
     scanLabel.textContent = "Scan markets";
+    setMarketControlsDisabled(false);
+    renderMarketList();
   }
 }
 
-function updateProgress(requestsCompleted) {
-  const percent = (requestsCompleted / TOTAL_REQUESTS) * 100;
+function updateProgress(requestsCompleted, requestTotal) {
+  const percent = (requestsCompleted / requestTotal) * 100;
   progressBar.style.width = `${percent}%`;
   progressBar.parentElement.setAttribute("aria-valuenow", String(requestsCompleted));
-  progressText.textContent = `${requestsCompleted} / ${TOTAL_REQUESTS} provider requests`;
+  progressText.textContent = `${requestsCompleted} / ${requestTotal} provider requests`;
 }
 
 function classifyResult(result) {

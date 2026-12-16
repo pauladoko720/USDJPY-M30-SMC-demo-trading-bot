@@ -16,12 +16,52 @@
       document.documentElement.setAttribute("data-theme", theme);
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=charts">
+  <link rel="stylesheet" href="styles.css?v=watchlist">
   <script src="smc.js" defer></script>
-  <script src="app.js?v=charts" defer></script>
+  <script src="app.js?v=watchlist" defer></script>
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
+  <div class="side-candles side-left" aria-hidden="true">
+    <svg viewBox="0 0 80 900" preserveAspectRatio="none">
+      <g class="side-up">
+        <path d="M14 28v78m22-95v92m22-68v86m-44 36v83m22-58v97m22-104v87m-44 65v105m22-74v93m22-115v90m-44 120v82m22-94v101m22-58v116m-44 57v98m22-104v114m22-75v103m-44 117v94m22-81v92m22-107v81m-44 91v89m22-108v100m22-62v117" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="10" y="52" width="8" height="28" rx="1"/><rect x="32" y="45" width="8" height="35" rx="1"/><rect x="54" y="69" width="8" height="22" rx="1"/>
+        <rect x="10" y="170" width="8" height="34" rx="1"/><rect x="32" y="183" width="8" height="26" rx="1"/><rect x="54" y="155" width="8" height="32" rx="1"/>
+        <rect x="10" y="310" width="8" height="30" rx="1"/><rect x="32" y="297" width="8" height="38" rx="1"/><rect x="54" y="326" width="8" height="23" rx="1"/>
+        <rect x="10" y="450" width="8" height="26" rx="1"/><rect x="32" y="431" width="8" height="36" rx="1"/><rect x="54" y="462" width="8" height="29" rx="1"/>
+        <rect x="10" y="592" width="8" height="31" rx="1"/><rect x="32" y="578" width="8" height="37" rx="1"/><rect x="54" y="607" width="8" height="25" rx="1"/>
+        <rect x="10" y="735" width="8" height="35" rx="1"/><rect x="32" y="716" width="8" height="31" rx="1"/><rect x="54" y="750" width="8" height="30" rx="1"/>
+      </g>
+      <g class="side-down">
+        <path d="M14 120v57m22-43v67m22-56v61m-44 150v61m22-78v62m22-48v54m-44 181v58m22-44v75m22-58v67m-44 159v67m22-79v62m22-51v71" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="10" y="139" width="8" height="21" rx="1"/><rect x="32" y="154" width="8" height="23" rx="1"/><rect x="54" y="137" width="8" height="20" rx="1"/>
+        <rect x="10" y="319" width="8" height="24" rx="1"/><rect x="32" y="330" width="8" height="19" rx="1"/><rect x="54" y="305" width="8" height="26" rx="1"/>
+        <rect x="10" y="516" width="8" height="23" rx="1"/><rect x="32" y="535" width="8" height="24" rx="1"/><rect x="54" y="520" width="8" height="22" rx="1"/>
+        <rect x="10" y="684" width="8" height="27" rx="1"/><rect x="32" y="698" width="8" height="25" rx="1"/><rect x="54" y="681" width="8" height="27" rx="1"/>
+      </g>
+    </svg>
+  </div>
+  <div class="side-candles side-right" aria-hidden="true">
+    <svg viewBox="0 0 80 900" preserveAspectRatio="none">
+      <g class="side-up">
+        <path d="M14 28v78m22-95v92m22-68v86m-44 36v83m22-58v97m22-104v87m-44 65v105m22-74v93m22-115v90m-44 120v82m22-94v101m22-58v116m-44 57v98m22-104v114m22-75v103m-44 117v94m22-81v92m22-107v81m-44 91v89m22-108v100m22-62v117" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="10" y="52" width="8" height="28" rx="1"/><rect x="32" y="45" width="8" height="35" rx="1"/><rect x="54" y="69" width="8" height="22" rx="1"/>
+        <rect x="10" y="170" width="8" height="34" rx="1"/><rect x="32" y="183" width="8" height="26" rx="1"/><rect x="54" y="155" width="8" height="32" rx="1"/>
+        <rect x="10" y="310" width="8" height="30" rx="1"/><rect x="32" y="297" width="8" height="38" rx="1"/><rect x="54" y="326" width="8" height="23" rx="1"/>
+        <rect x="10" y="450" width="8" height="26" rx="1"/><rect x="32" y="431" width="8" height="36" rx="1"/><rect x="54" y="462" width="8" height="29" rx="1"/>
+        <rect x="10" y="592" width="8" height="31" rx="1"/><rect x="32" y="578" width="8" height="37" rx="1"/><rect x="54" y="607" width="8" height="25" rx="1"/>
+        <rect x="10" y="735" width="8" height="35" rx="1"/><rect x="32" y="716" width="8" height="31" rx="1"/><rect x="54" y="750" width="8" height="30" rx="1"/>
+      </g>
+      <g class="side-down">
+        <path d="M14 120v57m22-43v67m22-56v61m-44 150v61m22-78v62m22-48v54m-44 181v58m22-44v75m22-58v67m-44 159v67m22-79v62m22-51v71" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="10" y="139" width="8" height="21" rx="1"/><rect x="32" y="154" width="8" height="23" rx="1"/><rect x="54" y="137" width="8" height="20" rx="1"/>
+        <rect x="10" y="319" width="8" height="24" rx="1"/><rect x="32" y="330" width="8" height="19" rx="1"/><rect x="54" y="305" width="8" height="26" rx="1"/>
+        <rect x="10" y="516" width="8" height="23" rx="1"/><rect x="32" y="535" width="8" height="24" rx="1"/><rect x="54" y="520" width="8" height="22" rx="1"/>
+        <rect x="10" y="684" width="8" height="27" rx="1"/><rect x="32" y="698" width="8" height="25" rx="1"/><rect x="54" y="681" width="8" height="27" rx="1"/>
+      </g>
+    </svg>
+  </div>
   <header class="topbar">
     <a class="brand" href="./" aria-label="SMC Scanner home">
       <span class="brand-mark" aria-hidden="true">
@@ -55,7 +95,7 @@
         <div class="hero-copy">
           <p class="eyebrow">4H BIAS <span aria-hidden="true">/</span> 1H ZONE <span aria-hidden="true">/</span> 15M ENTRY</p>
           <h1 class="headline" id="headline">Find the setup.<br>Wait for the signal.</h1>
-          <p class="subline">Scan six major forex pairs for a top-down Smart Money Concepts setup. Analysis only — you stay in control of every trade.</p>
+          <p class="subline">Scan your forex watchlist for a top-down Smart Money Concepts setup. Analysis only — you stay in control of every trade.</p>
           <button class="btn-scan" id="scan-button" type="button">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2M10.8 7.5v6.6m-3.3-3.3h6.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <span id="scan-label">Scan markets</span>
@@ -87,11 +127,26 @@
               <input id="api-key" type="password" inputmode="text" autocomplete="off" placeholder="Enter your API key" aria-describedby="key-help">
               <button class="btn" id="toggle-key" type="button" aria-label="Show API key">Show</button>
             </div>
-            <p class="help" id="key-help">Get a key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. Each scan fetches 4H/1H/15m candles and a timestamped quote for six pairs (24 requests), then plots the 15m candles with the current price. Your provider plan controls access, delays, and quotas.</p>
+            <p class="help" id="key-help">Get a key from <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data</a>. Each selected pair uses four requests for 4H/1H/15m candles and a timestamped quote, then plots the 15m candles with current price. Your provider plan controls access, delays, and quotas.</p>
             <label class="remember-row"><input id="remember-key" type="checkbox" checked><span><strong>Remember key on this device</strong><small>Saved in this browser only. Do not enable on a shared device.</small></span></label>
             <div class="key-actions"><button class="btn btn-small" id="forget-key" type="button">Forget saved key</button><span class="security-note">Never enter your broker password here.</span></div>
           </div>
         </details>
+      </section>
+
+      <section class="market-manager" aria-labelledby="market-heading">
+        <div class="market-manager-head">
+          <div><p class="eyebrow">CUSTOM WATCHLIST</p><h2 id="market-heading">Markets to scan</h2></div>
+          <span class="muted" id="market-count"></span>
+        </div>
+        <div class="market-add-row">
+          <label class="sr-only" for="market-input">Forex pair to add</label>
+          <input id="market-input" type="text" inputmode="text" autocomplete="off" placeholder="Add a pair, e.g. EUR/JPY" aria-describedby="market-help">
+          <button class="btn market-add-button" id="add-market" type="button">Add pair</button>
+        </div>
+        <p class="market-help" id="market-help">Use a base/quote pair such as EUR/JPY. Your list is saved on this device. Each pair adds four provider requests per scan.</p>
+        <ul class="market-list" id="market-list" aria-label="Pairs included in scans"></ul>
+        <p class="market-message" id="market-message" role="status" aria-live="polite"></p>
       </section>
 
       <section class="summary-section" aria-label="Scan summary">
@@ -120,7 +175,7 @@
         <li><strong>Risk — Trade plan</strong><span>Uses the sweep area for an illustrative stop and checks the opposing 4H swing for at least 1.5R potential.</span></li>
       </ol>
       <div class="notice"><strong>Important:</strong> SMC concepts are discretionary. This scanner uses transparent rules to approximate them; it does not identify a “perfect” signal or place trades.</div>
-      <p class="guide-footnote">The free data plan may limit request frequency, so scanning all six pairs can take several minutes. Keep this page open until the scan finishes.</p>
+      <p class="guide-footnote">The free data plan may limit request frequency, so scanning your selected pairs can take several minutes. Keep this page open until the scan finishes.</p>
     </section>
   </main>
   <footer class="footer">SMC Scanner <span aria-hidden="true">·</span> Analysis only</footer>
