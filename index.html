@@ -29,6 +29,16 @@
       border-radius: 8px;
       font-weight: bold;
     }
+    .link-button {
+      display: block;
+      background: #47d7ac;
+      color: #101820;
+      padding: 13px;
+      border-radius: 8px;
+      font-weight: bold;
+      text-align: center;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
@@ -56,6 +66,12 @@
     <button onclick="document.getElementById('status').textContent='Dashboard active. No trades are being placed.'">
       Open Dashboard
     </button>
+  </div>
+
+  <div class="card">
+    <h3>Multi-pair SMC scanner</h3>
+    <p>Scan six major forex pairs from 4H structure to a 15m entry.</p>
+    <a class="link-button" href="./forex-signal-scanner/">Open signal scanner</a>
   </div>
 
   <p>Warning: This dashboard does not connect to MT5 or place trades.</p>

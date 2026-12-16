@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101828">
+  <meta name="description" content="Top-down 4H to 15m forex market structure scanner.">
+  <title>Forex SMC Signal Scanner</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="smc.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark" aria-hidden="true">FX</div>
+    <div>
+      <p class="eyebrow">MARKET STRUCTURE SCANNER</p>
+      <h1>Forex SMC Signals</h1>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p class="eyebrow">TOP-DOWN ANALYSIS</p>
+      <h2>4H bias <span aria-hidden="true">→</span> 1H zone <span aria-hidden="true">→</span> 15m entry</h2>
+      <p>Scan six major pairs for a rules-based SMC setup. Results are analysis only; the scanner never places trades.</p>
+    </section>
+
+    <section class="panel setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">Connect market data</h2>
+      <label for="api-key">Twelve Data API key</label>
+      <div class="key-row">
+        <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter your API key">
+        <button id="toggle-key" class="button secondary" type="button" aria-label="Show API key">Show</button>
+      </div>
+      <p class="warning"><strong>Static-site privacy:</strong> the key is not saved by this page, but browser requests send it to Twelve Data and it can be seen in browser developer tools. Use a separate key with the lowest available limits. GitHub Pages cannot protect it with a server-side proxy.</p>
+      <button id="scan-button" class="button primary" type="button">Scan six pairs</button>
+      <p id="status" class="status" role="status" aria-live="polite">Enter your key, then start a scan.</p>
+      <div class="progress-track" aria-hidden="true"><div id="progress-bar"></div></div>
+    </section>
+
+    <section class="results-section" aria-labelledby="results-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">LATEST SCAN</p>
+          <h2 id="results-title">Market signals</h2>
+        </div>
+        <span id="scan-time" class="scan-time"></span>
+      </div>
+      <div id="results" class="results">
+        <div class="empty-state">Your pair-by-pair analysis will appear here.</div>
+      </div>
+    </section>
+
+    <section class="panel rules">
+      <h2>How the filters work</h2>
+      <ol>
+        <li><strong>4H:</strong> recent break of structure, otherwise confirmed HH/HL or LH/LL swings.</li>
+        <li><strong>1H:</strong> latest aligned, uninvalidated fair value gap or displacement order block.</li>
+        <li><strong>15m:</strong> liquidity sweep and CHoCH inside the 1H zone, confirmed recently.</li>
+        <li><strong>Levels:</strong> stop beyond the sweep; target at the nearest opposing 4H swing, requiring at least 1.5R.</li>
+      </ol>
+      <p class="disclaimer">SMC rules are mechanical approximations of discretionary concepts, not validated predictions or financial advice. Candles may be forming; check timestamps and verify setups. Forex trading carries substantial risk.</p>
+    </section>
+  </main>
+
+  <footer>
+    <span>Forex SMC Signal Scanner</span>
+    <span>Manual scans only · No automated trading</span>
+  </footer>
+</body>
+</html>
