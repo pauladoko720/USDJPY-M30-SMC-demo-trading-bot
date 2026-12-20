@@ -1,0 +1,146 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1030"><title>Forex Signal Scanner</title>
+<style>
+:root{--bg:#070b1a;--card:#111a35;--card2:#17224a;--tx:#eef2ff;--mut:#93a0c8;--g:#2ee59d;--r:#ff5c7a;--y:#ffc857;--a:#7c5cff;--b:#22d3ee}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--tx);font:15px system-ui,sans-serif;background:radial-gradient(900px 500px at 90% -10%,#2b1b6b55,transparent),radial-gradient(700px 400px at -10% 10%,#0e5a7a55,transparent),var(--bg);padding:max(12px,env(safe-area-inset-top)) 14px 50px}
+.hero{padding:18px;border-radius:20px;background:linear-gradient(135deg,#7c5cff,#22d3ee);box-shadow:0 10px 30px #7c5cff44;color:#fff}
+.hero h1{margin:0;font-size:22px}.hero small{opacity:.85}
+.quote{margin-top:12px;padding:12px;border-radius:14px;background:#0a103044;font-style:italic;min-height:46px;transition:opacity .4s}
+.card{background:var(--card);border:1px solid #ffffff10;border-radius:18px;padding:15px;margin:14px 0}
+h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+input[type=password],input[type=text]{width:100%;padding:13px;border-radius:12px;border:1px solid #2c3a6b;background:#0a1230;color:var(--tx);font-size:16px}
+.btn{border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:700;width:100%;margin-top:12px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b))}
+.btn:disabled{opacity:.5}
+.mini{border:0;border-radius:12px;padding:12px 16px;background:var(--card2);color:var(--tx);font-size:14px;font-weight:600}
+.add{display:flex;gap:8px}.add .mini{background:var(--a);flex-shrink:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 13px;border-radius:30px;background:var(--card2);font-weight:600;font-size:14px}
+.chip b{width:22px;height:22px;border-radius:50%;background:#ff5c7a33;color:var(--r);display:grid;place-items:center;font-size:13px}
+.chip.sug{padding:8px 13px;color:var(--b);background:#22d3ee15;border:1px dashed #22d3ee66}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:14px;padding:10px 4px;text-align:center}.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--mut)}
+.tabs{display:flex;gap:6px;margin-bottom:6px}.tabs .mini{flex:1;padding:10px 4px;font-size:13px}.tabs .on{background:var(--a)}
+.bar{height:8px;background:#0a1230;border-radius:6px;overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--a),var(--b));transition:width .4s}
+.sig{border-left:5px solid #44507f}.sig.READY.BUY{border-color:var(--g)}.sig.READY.SELL{border-color:var(--r)}.sig.WATCH,.sig.WAIT{border-color:var(--y)}
+.tag{display:inline-block;padding:4px 11px;border-radius:9px;font-weight:800;font-size:12px;margin-left:6px}
+.t-BUY{background:var(--g);color:#032a1a}.t-SELL{background:var(--r);color:#3a0613}.t-WAIT{background:var(--y);color:#3a2800}.t-NONE{background:#2c3a6b;color:var(--mut)}.t-ERR{background:var(--r);color:#fff}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff10}
+.buy{color:var(--g)}.sell{color:var(--r)}.m{color:var(--mut);font-size:13px;margin-top:6px}
+summary{cursor:pointer;color:var(--b);font-weight:600;margin-top:12px}
+</style></head><body>
+<div class="hero"><h1>📈 Forex Signal Scanner</h1><small>Live market · 4H bias → 1H zone → 15m entry</small>
+<div class="quote" id="q"></div></div>
+
+<div class="card"><h2>⚙ Data key</h2>
+<input id="key" type="password" placeholder="Paste Twelve Data API key" autocomplete="off">
+<label class="m"><input type="checkbox" id="rem"> Remember on this phone only</label></div>
+
+<div class="card"><h2>⭐ My pairs (<span id="cnt">0</span>)</h2>
+<div class="add"><input id="np" type="text" placeholder="Add pair e.g. EURJPY or XAU/USD" autocapitalize="characters" autocomplete="off"><button class="mini" onclick="addP()">+ Add</button></div>
+<div class="m" id="msg"></div>
+<div class="chips" id="mine"></div>
+<details><summary>Quick add popular pairs</summary><div class="chips" id="sug"></div></details>
+<div style="margin-top:12px"><button class="mini" onclick="setP(MAJ)">Majors</button> <button class="mini" onclick="setP(ALL)">All 28</button> <button class="mini" onclick="setP([])">Clear</button></div>
+<button class="btn" id="go" onclick="scan()">🔍 Scan live market</button>
+<div class="bar"><i id="pb"></i></div><div class="m" id="st">Free plan: about 8 sec per request, 3 requests per pair.</div></div>
+
+<div class="card"><h2>📊 Results</h2>
+<div class="stats"><div class="stat"><b class="buy" id="nB">0</b><span>BUY/SELL NOW</span></div><div class="stat"><b style="color:var(--y)" id="nW">0</b><span>WAIT</span></div><div class="stat"><b id="nN">0</b><span>NO TRADE</span></div><div class="stat"><b class="sell" id="nE">0</b><span>ERRORS</span></div></div></div>
+<div class="tabs"><button class="mini on" onclick="flt('all',this)">All</button><button class="mini" onclick="flt('now',this)">Trade now</button><button class="mini" onclick="flt('wait',this)">Waiting</button></div>
+<div id="out"></div>
+<div class="m" style="margin-top:18px">Rule-based analysis only, not financial advice or a guarantee. Check the chart and risk only what you can afford to lose.</div>
+
+<script>
+const MAJ=["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD"];
+const ALL=[...MAJ,"EUR/GBP","EUR/JPY","EUR/CHF","EUR/AUD","EUR/CAD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/AUD","GBP/CAD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","CAD/JPY","CAD/CHF","CHF/JPY","NZD/JPY","NZD/CHF","NZD/CAD"];
+const QS=["Patience pays. The best trade is often the one you wait for.","Protect your capital first. Profits follow.","Plan the trade, then trade the plan.","One good setup beats ten forced trades.","Discipline is the edge that never goes out of style.","Small losses are the price of staying in the game.","Let the market come to your zone.","Consistency beats intensity. Show up, follow the rules.","You don't need every move. You need the right one.","Calm mind, clear chart, sharp execution."];
+const $=id=>document.getElementById(id);
+let qi=Math.floor(Math.random()*QS.length);
+function quote(){const q=$("q");q.style.opacity=0;setTimeout(()=>{q.textContent="“"+QS[qi++%QS.length]+"”";q.style.opacity=1},350)}
+quote();setInterval(quote,9000);$("q").onclick=quote;
+let pairs;try{pairs=JSON.parse(localStorage.getItem("pairs"))}catch(e){}
+if(!Array.isArray(pairs))pairs=MAJ.slice(0,4);
+try{const k=localStorage.getItem("tdkey");if(k){$("key").value=k;$("rem").checked=true}}catch(e){}
+function save(){try{localStorage.setItem("pairs",JSON.stringify(pairs))}catch(e){}}
+function draw(){
+ $("cnt").textContent=pairs.length;
+ $("mine").innerHTML=pairs.length?pairs.map(p=>`<span class="chip">${p}<b onclick="rm('${p}')">✕</b></span>`).join(""):'<span class="m">No pairs yet. Add one above.</span>';
+ $("sug").innerHTML=ALL.filter(p=>!pairs.includes(p)).map(p=>`<span class="chip sug" onclick="add('${p}')">+ ${p}</span>`).join("")||'<span class="m">All added.</span>'}
+function add(p){if(!pairs.includes(p))pairs.push(p);save();draw()}
+function rm(p){pairs=pairs.filter(x=>x!==p);save();draw()}
+function setP(a){pairs=[...a];save();draw()}
+function addP(){
+ const v=$("np").value.toUpperCase().replace(/[^A-Z]/g,"");
+ if(v.length!==6){$("msg").textContent="Type 6 letters, like EURJPY or EUR/JPY.";return}
+ const p=v.slice(0,3)+"/"+v.slice(3);if(pairs.includes(p)){$("msg").textContent=p+" is already in your list.";return}
+ add(p);$("np").value="";$("msg").textContent="Added "+p+" ✓"}
+$("np").addEventListener("keydown",e=>{if(e.key==="Enter")addP()});
+draw();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let last=0;
+async function get(sym,iv,n,key){
+ for(let t=0;t<3;t++){
+  const w=8000-(Date.now()-last);if(w>0)await sleep(w);last=Date.now();
+  const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${sym}&interval=${iv}&outputsize=${n}&apikey=${key}`);
+  const j=await r.json();
+  if(j.status==="error"){if(j.code==429){await sleep(20000);continue}throw new Error(j.message)}
+  return j.values.reverse().map(v=>({t:v.datetime,o:+v.open,h:+v.high,l:+v.low,c:+v.close}));
+ }throw new Error("Rate limit, try again in a minute")}
+function swings(c,k){const h=[],l=[];for(let i=k;i<c.length-k;i++){let H=1,L=1;for(let j=1;j<=k;j++){if(c[i].h<=c[i-j].h||c[i].h<=c[i+j].h)H=0;if(c[i].l>=c[i-j].l||c[i].l>=c[i+j].l)L=0}if(H)h.push(i);if(L)l.push(i)}return{h,l}}
+function atr(c,n=14){let s=0;for(let i=c.length-n;i<c.length;i++)s+=Math.max(c[i].h-c[i].l,Math.abs(c[i].h-c[i-1].c),Math.abs(c[i].l-c[i-1].c));return s/n}
+function analyze(p,c4,c1,c15){
+ const s4=swings(c4,2);if(s4.h.length<2||s4.l.length<2)return{p,st:"NONE",why:"Not enough data"};
+ const H=s4.h.slice(-2).map(i=>c4[i].h),L=s4.l.slice(-2).map(i=>c4[i].l);
+ const bull=H[1]>H[0]&&L[1]>L[0],bear=H[1]<H[0]&&L[1]<L[0];
+ if(!bull&&!bear)return{p,st:"NONE",why:"4H market is ranging, no clear direction. Stay out."};
+ const s1=swings(c1,3),a=atr(c1),px=c15.at(-1).c;let z=null;
+ if(bull&&s1.l.length){const i=s1.l.at(-1);for(let j=i;j>=Math.max(0,i-6);j--)if(c1[j].c<c1[j].o){z={lo:c1[j].l,hi:c1[j].h};break}}
+ if(bear&&s1.h.length){const i=s1.h.at(-1);for(let j=i;j>=Math.max(0,i-6);j--)if(c1[j].c>c1[j].o){z={lo:c1[j].l,hi:c1[j].h};break}}
+ const dir=bull?"BUY":"SELL";
+ if(!z)return{p,st:"NONE",dir,why:"No clean 1H zone found. Stay out."};
+ if(bull?px<z.lo:px>z.hi)return{p,st:"NONE",dir,why:"The 1H zone was broken, setup is invalid. Stay out."};
+ const rc=c15.slice(-24),touched=bull?rc.some(x=>x.l<=z.hi):rc.some(x=>x.h>=z.lo);
+ const s15=swings(c15,2);let conf=false;
+ if(touched){if(bull){const k=s15.h.filter(i=>i<=c15.length-3&&i>=c15.length-35).at(-1);conf=k!==undefined&&px>c15[k].h}
+  else{const k=s15.l.filter(i=>i<=c15.length-3&&i>=c15.length-35).at(-1);conf=k!==undefined&&px<c15[k].l}}
+ const dist=bull?px-z.hi:z.lo-px,near=dist<1.5*a;
+ let st="WAIT",why="Price is far from the 1H zone. Be patient.";
+ if(touched&&conf&&dist<1*a){st="READY";why="Price tapped the zone and 15m confirmed."}
+ else if(near){st="WATCH";why=touched?"In the zone, waiting for 15m confirmation.":"Approaching the 1H zone."}
+ const e=st=="READY"?px:(bull?z.hi:z.lo),sl=bull?z.lo-0.3*a:z.hi+0.3*a,r=Math.abs(e-sl),sg=bull?1:-1;
+ const t1=e+sg*2*r,x4=bull?c4[s4.h.at(-1)].h:c4[s4.l.at(-1)].l,t2=(bull?x4>t1:x4<t1)?x4:e+sg*3*r;
+ return{p,st,dir,why,e,sl,t1,t2,r,pip:p.includes("JPY")?0.01:0.0001,z}}
+function card(x){
+ const d=x.p.includes("JPY")?3:5,f=v=>v.toFixed(d);
+ const now=x.st=="READY",wt=x.st=="WATCH"||x.st=="WAIT";
+ const tg=now?`<span class="tag t-${x.dir}">${x.dir} NOW</span>`:wt?`<span class="tag t-WAIT">WAIT</span>`:x.st=="ERR"?`<span class="tag t-ERR">ERROR</span>`:`<span class="tag t-NONE">NO TRADE</span>`;
+ let h=`<div class="card sig ${x.st} ${x.dir||""}"><b style="font-size:17px">${x.p}</b>${tg}${x.dir&&x.st!="NONE"&&x.st!="ERR"?` <span class="${x.dir=="BUY"?"buy":"sell"}"><b>${x.dir} bias</b></span>`:""}<div class="m">${x.why}</div>`;
+ if(wt)h+=`<div class="row"><span>⏳ Wait for price at</span><b>${f(x.z.lo)} – ${f(x.z.hi)}</b></div><div class="m">Enter ${x.dir} only after a 15m break of structure in that direction.</div>`;
+ if(x.e)h+=`<div class="row"><span>${now?"Entry (market)":"Planned entry (limit)"}</span><b>${f(x.e)}</b></div>
+ <div class="row"><span>🛑 Stop loss</span><b class="sell">${f(x.sl)} <small>(${(x.r/x.pip).toFixed(1)} pips)</small></b></div>
+ <div class="row"><span>🎯 Take profit 1 (1:2)</span><b class="buy">${f(x.t1)}</b></div>
+ <div class="row"><span>🎯 Take profit 2</span><b class="buy">${f(x.t2)}</b></div>`;
+ return h+"</div>"}
+let res=[],fl="all";
+function show(){
+ const o={READY:0,WATCH:1,WAIT:1,NONE:2,ERR:3};
+ let a=[...res].sort((x,y)=>o[x.st]-o[y.st]);
+ if(fl=="now")a=a.filter(x=>x.st=="READY");if(fl=="wait")a=a.filter(x=>x.st=="WATCH"||x.st=="WAIT");
+ $("out").innerHTML=a.map(card).join("")||'<div class="m">Nothing here yet.</div>';
+ $("nB").textContent=res.filter(x=>x.st=="READY").length;$("nW").textContent=res.filter(x=>x.st=="WATCH"||x.st=="WAIT").length;
+ $("nN").textContent=res.filter(x=>x.st=="NONE").length;$("nE").textContent=res.filter(x=>x.st=="ERR").length}
+function flt(f,b){fl=f;document.querySelectorAll(".tabs .mini").forEach(x=>x.classList.remove("on"));b.classList.add("on");show()}
+async function scan(){
+ const key=$("key").value.trim();if(!key)return alert("Paste your Twelve Data key first");if(!pairs.length)return alert("Add at least one pair");
+ try{$("rem").checked?localStorage.setItem("tdkey",key):localStorage.removeItem("tdkey")}catch(e){}
+ const ps=[...pairs];$("go").disabled=true;res=[];show();
+ for(let i=0;i<ps.length;i++){
+  $("st").textContent=`Scanning ${ps[i]} (${i+1}/${ps.length})...`;$("pb").style.width=(i/ps.length*100)+"%";
+  try{const c4=await get(ps[i],"4h",80,key),c1=await get(ps[i],"1h",150,key),c15=await get(ps[i],"15min",120,key);
+   const age=(Date.now()-new Date(c15.at(-1).t.replace(" ","T")+"Z"))/36e5;
+   const r=analyze(ps[i],c4,c1,c15);if(age>30)r.why+=" (market looks closed, old data)";res.push(r)}
+  catch(e){res.push({p:ps[i],st:"ERR",why:e.message})}
+  show()}
+ $("pb").style.width="100%";$("st").textContent="✅ Scan finished "+new Date().toLocaleTimeString();$("go").disabled=false}
+</script></body></html>
